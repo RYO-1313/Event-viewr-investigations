@@ -38,8 +38,11 @@ A successful **RDP password spraying / brute force attack** compromised the loca
 
 **Initial Hypothesis:** Password spraying or brute force against exposed RDP (3389/TCP).
 
-> 📸 **Screenshot:** `nmap scan.png` — Attacker reconnaissance confirming 3389 open  
-> 📸 **Screenshot:** `crowbar brute force.png` — Attacker tool output showing successful crack (`Test1234!`)
+
+<img width="554" height="228" alt="nmap scan" src="https://github.com/user-attachments/assets/5d1592e7-241c-4878-9082-b6e240e79e9d" />
+
+
+<img width="852" height="133" alt="crowbar brute force" src="https://github.com/user-attachments/assets/c18c7b2c-d294-4618-a8e3-43f09ec83e48" />
 
 ---
 
@@ -60,8 +63,10 @@ A successful **RDP password spraying / brute force attack** compromised the loca
 
 > **Analyst Note:** Logon Type 3 for RDP is expected when NLA (Network Level Authentication) is enforced — the initial auth happens over network before the interactive session spawns.
 
-> 📸 **Screenshot:** `log on type.png` — Event 4624 showing Logon Type 3, NTLM, source IP, workstation name  
-> 📸 **Screenshot:** `success info.png` — Full 4624 event details with all attribution fields
+<img width="232" height="80" alt="log on type" src="https://github.com/user-attachments/assets/04dd7e54-6911-4ef9-aae9-a82a6147447a" />
+
+<img width="490" height="390" alt="success info" src="https://github.com/user-attachments/assets/42bc98cf-d1ef-426b-91c3-593993743dfa" />
+
 
 ---
 
@@ -84,10 +89,10 @@ A successful **RDP password spraying / brute force attack** compromised the loca
 - Payload points to `C:\Windows\Temp\nonexistent.exe` — **non-existent file** → likely a **test/dry-run** or **placeholder** for later staging
 - Executed via `reg add` — native binary, signed, living-off-the-land
 
-> 📸 **Screenshot:** `reg key addition.png` — Attacker command (`reg add ...`)  
-> 📸 **Screenshot:** `reg key added.png` — Sysmon EID 13 showing the registry value, type, target object, and MITRE tag (T1060 noted in-tool)
+<img width="1355" height="832" alt="reg key addition" src="https://github.com/user-attachments/assets/d0387701-530e-4c11-b739-e58d0a25d195" />
 
-> **Correction:** The attacker's note references MITRE T1060 (Registry Run Keys — deprecated/old ID). Current mapping is **T1547.001**.
+<img width="976" height="62" alt="reg key added" src="https://github.com/user-attachments/assets/8ccab4a8-3f8c-4852-88e4-455cab9b6696" />
+
 
 ---
 
