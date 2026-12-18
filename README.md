@@ -35,7 +35,6 @@ This repository documents my journey learning **SOC Level 1 investigation workfl
 > Each case contains:
 > - **`readme.md`** — Story-style investigation narrative (first-person analyst POV, evidence inline)
 > - **`report.md`** — Formal case report (timeline, MITRE mapping, containment, detection improvements)
-> - **`attacker.md`** — Red team recreation with exact commands and tooling rationale *(where included)*
 > - **`screenshots/`** — Evidence with descriptive, ordered filenames
 
 ---
