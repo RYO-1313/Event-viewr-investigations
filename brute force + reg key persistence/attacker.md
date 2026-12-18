@@ -2,7 +2,7 @@
 
 **Perspective:** Red Team / Adversary Emulation  
 **Objective:** Gain initial access via RDP, establish low-footprint persistence, validate telemetry gaps  
-**Environment:** Kali Linux → FlareVM (192.168.57.3) over isolated lab network
+**Environment:** Kali Linux (`kali`, 192.168.57.4) → MALWARE-ANALYST (192.168.57.3) over isolated lab network
 
 ---
 
@@ -20,7 +20,7 @@ flowchart LR
 
 ## Step-by-Step Execution with MITRE Mapping
 
-### 1. Reconnaissance — Port Scan (T1590.005)
+### 1. Reconnaissance — Port Scan (T1595)
 
 **Command:**
 ```bash
@@ -32,9 +32,9 @@ nmap -sS -p- 192.168.57.3
 **MITRE ATT&CK:**
 | Tactic | Technique | ID | Notes |
 |--------|-----------|----|-------|
-| Reconnaissance | Active Scanning: TCP SYN Scan | **T1590.005** | Stealth SYN scan (`-sS`), full port range (`-p-`) |
+| Reconnaissance | Active Scanning: TCP SYN Scan | **T1595** | Stealth SYN scan (`-sS`), full port range (`-p-`) |
 
-> 📸 **Screenshot:** `nmap scan.png`
+> 📸 **Screenshot:** `screenshots/01-nmap-scan.png`
 
 ---
 
@@ -44,10 +44,10 @@ nmap -sS -p- 192.168.57.3
 
 **Command:**
 ```bash
-crowbar -b rdp -s 192.168.57.3/32 -u user -C /path/to/wordlist.txt -n 1
+crowbar -b rdp -s 192.168.57.3/32 -u user -C test.txt
 ```
 
-**Wordlist:** Custom, containing `Test1234!` (weak password policy simulation)
+**Wordlist:** `test.txt`, containing `Test1234!` (weak password policy simulation)
 
 **Result:** Password cracked — `Test1234!`
 
@@ -56,7 +56,7 @@ crowbar -b rdp -s 192.168.57.3/32 -u user -C /path/to/wordlist.txt -n 1
 |--------|-----------|----|-------|
 | Credential Access | Brute Force: Password Guessing | **T1110.001** | Online attack against RDP; low volume, targeted user |
 
-> 📸 **Screenshot:** `crowbar brute force.png`
+> 📸 **Screenshot:** `screenshots/02-crowbar-bruteforce.png`
 
 > **Tooling Note:** Hydra (`-M rdp`) frequently fails with "protocol mismatch" or segmentation faults against modern Windows RDP (NLA + CredSSP). Crowbar uses FreeRDP under the hood and handles negotiation more reliably.
 
@@ -87,16 +87,16 @@ xfreerdp /u:user /p:'Test1234!' /v:192.168.57.3 /cert:ignore /sec:nla /gdi:sw
 - Forcing NLA aligns with target's enforced NLA policy
 - Software rendering (`/gdi:sw`) prevents black-screen/freeze from virtual GPU incompatibility
 
-**Result:** Interactive RDP session as `user` on `WIN-FLAREVM`
+**Result:** Interactive RDP session as `user` on `MALWARE-ANALYST`
 
 **MITRE ATT&CK:**
 | Tactic | Technique | ID | Notes |
 |--------|-----------|----|-------|
 | Initial Access / Lateral Movement | Remote Services: Remote Desktop Protocol | **T1021.001** | Valid credentials, NLA-authenticated session |
 
-> 📸 **Screenshot:** `event viwer brute force.png` (Event Viewer on attacker side showing connection)  
-> 📸 **Screenshot:** `log on type.png` (Victim side: 4624 Logon Type 3, NTLM)  
-> 📸 **Screenshot:** `success info.png` (Victim side: full 4624 with workstation name `KALI-ATTACKER`)
+> 📸 **Screenshot:** `screenshots/03-event-viewer-bruteforce.png` (Victim side: 4625 cluster and 4624 successes)  
+> 📸 **Screenshot:** `screenshots/04-logon-type.png` (Victim side: 4624 Logon Type 3)  
+> 📸 **Screenshot:** `screenshots/05-4624-details.png` (Victim side: full 4624 with workstation name `kali`, source `192.168.57.4`, Logon ID `0x78C1A`)
 
 ---
 
@@ -127,8 +127,8 @@ reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce" /v "SysHealthCh
 | Persistence | Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder | **T1547.001** | RunOnce sub-technique; self-deleting |
 | Defense Evasion | Same technique — hides in legitimate autostart area, uses signed binary (`reg.exe`) | **T1547.001** | Living-off-the-land, minimal forensic residue |
 
-> 📸 **Screenshot:** `reg key addition.png` — Command execution  
-> 📸 **Screenshot:** `reg key added.png` — Sysmon EID 13 capture (TargetObject, Value, Type, MITRE tag)
+> 📸 **Screenshot:** `screenshots/06-sysmon-eid13-runonce.png` — Sysmon EID 13 capture (TargetObject, Value, MITRE tag)  
+> 📸 **Screenshot:** `screenshots/07-reg-add-command.png` — PowerShell `reg add` command execution
 
 > **Note on MITRE ID in Sysmon screenshot:** The tool displays `T1060` (legacy/pre-ATT&CK v8 ID for "Registry Run Keys"). Current mapping is **T1547.001**. Both reference the same behavior.
 
@@ -155,8 +155,8 @@ reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce" /v "SysHealthCh
 
 | Phase | Tactic | Technique | ID | Command / Action |
 |-------|--------|-----------|----|------------------|
-| Recon | Reconnaissance | Active Scanning: TCP SYN Scan | **T1590.005** | `nmap -sS -p- 192.168.57.3` |
-| Credential Access | Credential Access | Brute Force: Password Guessing | **T1110.001** | `crowbar -b rdp -u user -C wordlist.txt` |
+| Recon | Reconnaissance | Active Scanning: TCP SYN Scan | **T1595** | `nmap -sS -p- 192.168.57.3` |
+| Credential Access | Credential Access | Brute Force: Password Guessing | **T1110.001** | `crowbar -b rdp -u user -C test.txt` |
 | Initial Access | Initial Access / Lateral Movement | Remote Services: RDP | **T1021.001** | `xfreerdp /u:user /p:'Test1234!' /v:192.168.57.3 /sec:nla /gdi:sw` |
 | Persistence | Persistence | Boot/Logon Autostart: Registry Run Keys / Startup Folder | **T1547.001** | `reg add HKCU\...\RunOnce /v SysHealthCheck /d "C:\Windows\Temp\nonexistent.exe"` |
 | Defense Evasion | Defense Evasion | Same as above (sub-technique) | **T1547.001** | RunOnce self-deletion, signed binary, masqueraded name |
@@ -168,7 +168,7 @@ reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce" /v "SysHealthCh
 | Data Source | Event | Detection Confidence | Notes |
 |-------------|-------|---------------------|-------|
 | Security Log | 4625 (failure) × N → 4624 (success) | **High** | Logon Type 3, NTLM, source IP, workstation name all present |
-| Security Log | 4624 (Logon Type 3, NTLM) | **High** | Workstation name `KALI-ATTACKER` is strong attribution |
+| Security Log | 4624 (Logon Type 3, NTLM) | **High** | Workstation name `kali` is strong attribution |
 | Sysmon | EID 13 (Registry Value Set) | **High** | RunOnce path, value, process (`reg.exe`) all logged |
 | Sysmon | EID 1 (Process Create) | **Medium** | `reg.exe` command line visible if command-line logging enabled |
 | Network | RDP (3389) flow | **Medium** | Source/dest IP, duration — but encrypted payload |
@@ -191,8 +191,8 @@ reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce" /v "SysHealthCh
 
 | Artifact | Value |
 |----------|-------|
-| Attacker IP | `192.168.57.5` |
-| Attacker Hostname | `KALI-ATTACKER` (seen in 4624) |
+| Attacker IP | `192.168.57.4` |
+| Attacker Hostname | `kali` (seen in 4624) |
 | Compromised Account | `user` (local) |
 | Cracked Password | `Test1234!` |
 | RDP Client | FreeRDP / xfreerdp (User-Agent not logged in 4624, but NTLM + workstation name gives it away) |

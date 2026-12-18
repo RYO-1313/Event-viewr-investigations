@@ -29,12 +29,14 @@ This repository documents my journey learning **SOC Level 1 investigation workfl
 
 | # | Case Folder | Attack Chain | Key Techniques |
 |---|-------------|--------------|----------------|
-| 01 | [`brute force + reg key persistence`](./brute%20force%20%2B%20reg%20key%20persistence/) | RDP brute force → Registry RunOnce persistence | T1110.001, T1021.001, T1547.001, T1060 |
+| 01 | [`brute force + reg key persistence`](./brute%20force%20%2B%20reg%20key%20persistence/) | RDP brute force → Registry RunOnce persistence | T1110.001, T1021.001, T1547.001 |
+| 02 | [`ssh brute force + schtask persistence`](./ssh%20brute%20force%20%2B%20schtask%20persistence/) | SSH brute force → PowerShell discovery → SYSTEM scheduled task | T1110.001, T1021.004, T1059.001, T1053.005 |
 
 > Each case contains:
-> - **`readme.md`** — Investigation story (analyst/victim perspective, step-by-step with evidence screenshots)
-> - **`attacker.md`** — Red team recreation with exact commands, tooling rationale, and MITRE mapping
-> - **`screenshots/`** — Raw evidence (Event Viewer, Sysmon, tool output)
+> - **`readme.md`** — Story-style investigation narrative (first-person analyst POV, evidence inline)
+> - **`report.md`** — Formal case report (timeline, MITRE mapping, containment, detection improvements)
+> - **`attacker.md`** — Red team recreation with exact commands and tooling rationale *(where included)*
+> - **`screenshots/`** — Evidence with descriptive, ordered filenames
 
 ---
 

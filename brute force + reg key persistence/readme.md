@@ -1,157 +1,80 @@
-# Case 001: RDP Brute Force → Registry RunOnce Persistence
+# Case 001: The Key That Erased Itself
 
-**Classification:** Confirmed Intrusion  
-**Severity:** High  
-**Status:** Closed — Contained & Documented  
-**Analyst:** SOC L1 Trainee (Lab Environment)  
-**Date:** 2025-12-06  
-**Target Host:** `WIN-FLAREVM` (192.168.57.3) — FlareVM Windows 10/11  
-**Attacker Host:** `KALI-ATTACKER` (192.168.57.5) — Kali Linux
+*An RDP brute force, a registry key on a one-night lease, and a payload that was never there.*
 
----
-
-## Executive Summary
-
-A successful **RDP password spraying / brute force attack** compromised the local account `user` on `WIN-FLAREVM`. Post-exploitation, the threat actor established **persistence via a Registry RunOnce key** (`HKCU\...\RunOnce\SysHealthCheck`) pointing to a non-existent payload in `C:\Windows\Temp\`. The intrusion was detected via **Security Event Log correlation (4625 → 4624)** and confirmed via **Sysmon Event ID 13 (Registry value set)**.
-
-> **Key Takeaway:** Low-volume RDP brute force against exposed 3389/TCP remains highly effective against weak passwords. Registry RunOnce is a stealthy, "live-off-the-land" persistence mechanism that self-cleans on execution — easy to miss without Sysmon registry monitoring.
+**Analyst:** SOC L1 Trainee (lab environment)
+**Incident window:** 2026-12-05, 21:33–21:41 (target local)
+**Target:** `MALWARE-ANALYST\user`
+**Verdict:** Confirmed intrusion — contained
 
 ---
 
-## MITRE ATT&CK Mapping (Observed)
+The Security log didn't whisper. It brought a crowd.
 
-| Tactic | Technique | ID | Evidence Source |
-|--------|-----------|----|-----------------|
-| Initial Access | Brute Force: Password Guessing | **T1110.001** | Security 4625 (failure) → 4624 (success) |
-| Lateral Movement | Remote Services: RDP | **T1021.001** | Security 4624 Logon Type 3 (Network), NTLM auth package |
-| Persistence | Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder | **T1547.001** | Sysmon EID 13 — `HKCU\...\RunOnce\SysHealthCheck` |
-| Defense Evasion | Registry Run Keys / Startup Folder (Sub-technique) | **T1547.001** | RunOnce self-deletes after execution — low forensic footprint |
-| Credential Access | OS Credential Dumping (not observed, but feasible post-RDP) | — | — |
+December 5th, 9:33:13 PM. Failure after failure, all stamped the same second, all aimed at one account: `user`. A wall of `4625`. Then, sitting above the pile, `4624`. Success. Twice — 9:33:13 and 9:33:58.
 
----
+A "yes" after a hundred "no"s is never just a "yes". It's the sound of a lock giving up.
 
-## Investigation Timeline
+Nobody types a hundred passwords in a second. The failures at 9:33:13 were a script with a wordlist and no reason to stop — the same logic that makes a dictionary attack boring, and boring is exactly what gets people.
 
-### Phase 1: Alert Triage — Failed RDP Logon Spike
+![Event Viewer: a cluster of 4625 failures with 4624 successes above them](screenshots/03-event-viewer-bruteforce.png)
 
-**Trigger:** SIEM rule (or manual review) flagged **>20 Event ID 4625** within 5 minutes targeting account `user` on `WIN-FLAREVM`, all from source IP `192.168.57.5`.
+Somebody had knocked. Before they knocked, they had read the outside of the house. Earlier that afternoon — 3:31 PM on the attacker's clock — an `nmap -sS -p-` swept the target from top to bottom. Windows answered with the usual small talk: `135`, `139`, `445`, and then `3389` — `ms-wbt-server`. Remote Desktop.
 
-**Initial Hypothesis:** Password spraying or brute force against exposed RDP (3389/TCP).
+Four open ports. One of them was a door.
 
+![nmap SYN scan: ports 135, 139, 445, and 3389 open on 192.168.57.3](screenshots/01-nmap-scan.png)
 
-<img width="554" height="228" alt="nmap scan" src="https://github.com/user-attachments/assets/5d1592e7-241c-4878-9082-b6e240e79e9d" />
+Two minutes later, at 3:33:11 PM, Crowbar came knocking. A wordlist called `test.txt` and one username — `user`. It tried `iloveyou` first and got a strange `ACCOUNT_LOCKED_OR_PASSWORD_EXPIRED` flag. Then it tried `Test1234!`. `RDP-SUCCESS`.
 
+The password wasn't a fortress. It was a dictionary word with a capital letter and a punctuation mark on the end — the kind of secret people pick because it's easy to type.
 
-<img width="852" height="133" alt="crowbar brute force" src="https://github.com/user-attachments/assets/c18c7b2c-d294-4618-a8e3-43f09ec83e48" />
+![Crowbar: wordlist attack against RDP, success with user:Test1234!](screenshots/02-crowbar-bruteforce.png)
 
----
+Once the door was open, Windows wrote down the guest's description. `4624`, Logon Type `3`, NTLM, NTLM V2. Workstation name: `kali`. Source address: `192.168.57.4`. Source port: `0`. Logon ID: `0x78C1A`.
 
-### Phase 2: Confirmation — Successful Logon After Failures
+A Logon Type `3` is a network logon, not a console seat at the desk. That trips people up: RDP isn't always Type `10` — with NLA enforced, Windows authenticates over the network first, before the interactive session ever spawns. Don't let the `3` talk you into filtering RDP out of your query.
 
-**Pivot:** Filter Security log for **Event ID 4624** (successful logon) for account `user` within the same time window.
+The NTLM V2 is a tell as well. This was a local account, so there was no domain controller standing by to hand out a Kerberos ticket. The event didn't just say someone got in; it told me what kind of door it was.
 
-**Finding:** **Event ID 4624** appears immediately after a cluster of 4625s — same source IP (`192.168.57.5`), same account (`user`).
+![Logon Information: Logon Type 3](screenshots/04-logon-type.png)
 
-**Critical Fields in 4624:**
-| Field | Value | Significance |
-|-------|-------|--------------|
-| **Logon Type** | `3` (Network) | RDP logon presents as network logon (not Type 10/RemoteInteractive) |
-| **Authentication Package** | `NTLM` | NTLM used (not Kerberos) — typical for local accounts / non-domain |
-| **Workstation Name** | `KALI-ATTACKER` | Attacker hostname leaked via RDP client |
-| **Source Network Address** | `192.168.57.5` | Confirms Kali attacker IP |
-| **Logon ID** | `0x1A2B3C` | Correlate with subsequent events |
+![4624 details: user, Logon ID 0x78C1A, workstation kali, source 192.168.57.4, NTLM V2](screenshots/05-4624-details.png)
 
-> **Analyst Note:** Logon Type 3 for RDP is expected when NLA (Network Level Authentication) is enforced — the initial auth happens over network before the interactive session spawns.
+Seven minutes after that 4624, at 9:40:47 PM, Sysmon filed a `Event ID 13` — registry value set. The process holding the pen was `C:\Windows\system32\reg.exe`, running as `MALWARE-ANALYST\user`.
 
-<img width="232" height="80" alt="log on type" src="https://github.com/user-attachments/assets/04dd7e54-6911-4ef9-aae9-a82a6147447a" />
+The key it wrote:
 
-<img width="490" height="390" alt="success info" src="https://github.com/user-attachments/assets/42bc98cf-d1ef-426b-91c3-593993743dfa" />
+`HKCU\...\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce\SysHealthCheck`
 
+The value: `C:\Windows\Temp\nonexistent.exe`.
 
----
+The Sysmon rule tag reads `T1060,RunKey` — that's the old ATT&CK number for registry Run keys. The current mapping is `T1547.001`. And that long `HKU\S-1-5-21-...` in the target path is just the machine's formal way of saying "this user's hive" — the same place as `HKCU` if you're the one sitting in it.
 
-### Phase 3: Post-Exploitation Hunt — Persistence Check
+![Sysmon Event ID 13: reg.exe writing RunOnce\SysHealthCheck pointing to C:\Windows\Temp\nonexistent.exe](screenshots/06-sysmon-eid13-runonce.png)
 
-**Hypothesis:** Attacker likely established persistence after gaining RDP access.
+The PowerShell window that did it is a plain as a signed receipt:
 
-**Data Source:** **Sysmon Event ID 13 (Registry Value Set)** — filtered for `Run` / `RunOnce` paths.
+```text
+reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce" /v "SysHealthCheck" /t REG_SZ /d "C:\Windows\Temp\nonexistent.exe" /f
+```
 
-**Hit:** Single Event ID 13 matching:
-- **TargetObject:** `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce\SysHealthCheck`
-- **Value:** `C:\Windows\Temp\nonexistent.exe`
-- **Type:** `REG_SZ`
-- **Process:** `reg.exe` (command-line visible in Sysmon EID 1 if enabled)
+`The operation completed successfully.`
 
-**MITRE Mapping:** **T1547.001** — Registry Run Keys / Startup Folder (RunOnce sub-key)
+![PowerShell: reg add writing the SysHealthCheck RunOnce value](screenshots/07-reg-add-command.png)
 
-**Behavioral Analysis:**
-- `RunOnce` executes **once per user logon**, then **deletes itself** — self-cleaning persistence
-- Payload points to `C:\Windows\Temp\nonexistent.exe` — **non-existent file** → likely a **test/dry-run** or **placeholder** for later staging
-- Executed via `reg add` — native binary, signed, living-off-the-land
+`RunOnce` is the clever part. A normal `Run` key is a squatter — it stays for good. `RunOnce` has a one-night lease: Windows runs the value at the next logon, then deletes the key on its way out. A self-cleaning key. It fires, and the evidence wipes itself off the board.
 
-<img width="1355" height="832" alt="reg key addition" src="https://github.com/user-attachments/assets/d0387701-530e-4c11-b739-e58d0a25d195" />
+He named it `SysHealthCheck` — a name that sounds like something a helpdesk would install. The payload it pointed at didn't exist. No file named `nonexistent.exe` ever sat in `C:\Windows\Temp`. There was nothing to execute.
 
-<img width="976" height="62" alt="reg key added" src="https://github.com/user-attachments/assets/8ccab4a8-3f8c-4852-88e4-455cab9b6696" />
+Either he was sloppy, or he wanted to know the door would open before he carried anything through it. I know which one I'd bet on.
 
+The cleanup was short, because the footprint was. Blocked `192.168.57.4`, disabled `user`, reset the password, deleted the key. I hunted the rest of the house too — other Run and RunOnce values, scheduled tasks, services, WMI event subscriptions. Clean. Then I recommended retiring password authentication for RDP, pulling direct exposure to 3389 off the network, and standing the service behind MFA or a VPN gateway. None of those are glamorous fixes. They're the kind that keep the next wordlist from working.
+
+`RunOnce` was built to leave no forwarding address. We got to it before it got to move.
+
+The scan gave me a port. The failures gave me an account. The 4624 gave me a name and an address. The registry key gave me intent. And the empty path gave me the only mercy in the file: this time, there was no payload behind the door.
 
 ---
 
-### Phase 4: Containment & Eradication
-
-| Action | Status |
-|--------|--------|
-| Block attacker IP (`192.168.57.5`) at host firewall / network ACL | ✅ Done (lab) |
-| Disable compromised account `user` / force password reset | ✅ Done |
-| Delete malicious RunOnce key (`SysHealthCheck`) | ✅ Done (auto-deletes on next logon, but removed proactively) |
-| Verify no other Run/RunOnce keys modified (Sysmon EID 12/13 hunt) | ✅ Clean |
-| Verify no scheduled tasks, services, or WMI event subscriptions created | ✅ Clean |
-| Reset RDP to require MFA / RD Gateway / VPN only (disable direct 3389 exposure) | ✅ Recommended |
-
----
-
-### Phase 5: Detection Improvement
-
-| Gap | Recommended Rule / Query |
-|-----|--------------------------|
-| Low-volume RDP brute force (slow, <5/min) may evade threshold rules | **Sigma:** `winlogbeat` / `elastic` rule for 4625 count by `TargetUserName` + `SourceIP` over 15m with `logon_type: 3` |
-| Registry RunOnce modifications by non-system processes | **KQL/Elastic:** `event.code: 13 AND registry.path: (*\\RunOnce\\*) AND NOT process.name: ("msiexec.exe", "setup.exe", "installer*")` |
-| NTLM auth for local accounts over RDP (no Kerberos) | **Detection:** 4624 with `AuthenticationPackage: NTLM` + `LogonType: 3` + `TargetUserName: (local accounts)` |
-| RDP exposed to internal subnet without jump host | **Config Audit:** `Get-NetFirewallRule -DisplayGroup "Remote Desktop" \| Where-Object {$_.Enabled -eq "True" -and $_.RemoteAddress -ne "VPN_SUBNET"}` |
-
----
-
-## Evidence Index
-
-| # | File | Description | Phase |
-|---|------|-------------|-------|
-| 1 | `nmap scan.png` | Attacker recon: `nmap -sS -p- 192.168.57.3` showing 3389 open | Recon |
-| 2 | `crowbar brute force.png` | Crowbar output: password `Test1234!` cracked for `user` | Initial Access |
-| 3 | `log on type.png` | Event 4624: Logon Type 3, NTLM, source IP, workstation name | Confirmation |
-| 4 | `success info.png` | Full 4624 event XML / details | Confirmation |
-| 5 | `reg key addition.png` | Attacker `reg add` command for RunOnce persistence | Persistence |
-| 6 | `reg key added.png` | Sysmon EID 13: Registry value set, MITRE tag displayed | Persistence |
-
----
-
-## Lessons Learned
-
-1. **RDP on 3389 is a high-value target** — even in lab, weak passwords (`Test1234!`) fall in seconds to wordlist attacks.
-2. **Logon Type 3 ≠ "not RDP"** — NLA makes RDP appear as network logon. Don't filter it out.
-3. **RunOnce is sneakier than Run** — self-deletion means the artifact vanishes after *next* logon. Catch it in real-time (Sysmon) or miss it.
-4. **Workstation Name in 4624 is gold** — `KALI-ATTACKER` directly identifies the source host.
-5. **Attackers test persistence with dummy payloads** — `nonexistent.exe` suggests validation before deploying real malware.
-
----
-
-## References
-
-- [MITRE ATT&CK T1110.001 — Password Guessing](https://attack.mitre.org/techniques/T1110/001/)
-- [MITRE ATT&CK T1021.001 — Remote Desktop Protocol](https://attack.mitre.org/techniques/T1021/001/)
-- [MITRE ATT&CK T1547.001 — Registry Run Keys / Startup Folder](https://attack.mitre.org/techniques/T1547/001/)
-- [Microsoft: Event ID 4624](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4624)
-- [Microsoft: Event ID 4625](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4625)
-- [Sysmon Event ID 13 — Registry Value Set](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon#event-id-13-registry-value-set)
-
----
-
-*End of Case 001 — Archived for training reference.*
+*Story version. For the formal case file — timeline, MITRE mapping, containment, and detection rules — see [`report.md`](report.md).*
