@@ -1,16 +1,17 @@
 # Event Viewer Investigations
 
-> **Personal SOC L1 Learning Project** — Realistic attack simulations run in a controlled lab environment, documented as investigation case files.
+> **Personal SOC L1 Learning Project** — Attack simulations I run in an isolated lab, written up as investigation case files.
 
 ---
 
 ## Purpose
 
-This repository documents my journey learning **SOC Level 1 investigation workflows** by:
-- Running realistic attack simulations against isolated lab targets (Windows/FlareVM)
-- Capturing telemetry from Event Viewer, Sysmon, and network logs
-- Writing investigation narratives that map observed artifacts to **MITRE ATT&CK** techniques
-- Building a portfolio of "case files" demonstrating detection → analysis → response thinking
+I'm a student learning **SOC Level 1 investigation**. This repository is where I keep that practice work. For each case I:
+- Run an attack simulation against an isolated lab target (Windows/FlareVM)
+- Pull the telemetry from Event Viewer, Sysmon, and other logs on the victim
+- Write up what I looked at, how I reasoned through it, and where I got stuck or corrected myself
+- Map the observed behavior to **MITRE ATT&CK** techniques
+- Note what I'd check next time and what logging gaps still need fixing
 
 ---
 
@@ -33,7 +34,7 @@ This repository documents my journey learning **SOC Level 1 investigation workfl
 | 02 | [`ssh brute force + schtask persistence`](./ssh%20brute%20force%20%2B%20schtask%20persistence/) | SSH brute force → PowerShell discovery → SYSTEM scheduled task | T1110.001, T1021.004, T1059.001, T1053.005 |
 
 > Each case contains:
-> - **`readme.md`** — Story-style investigation narrative (first-person analyst POV, evidence inline)
+> - **`readme.md`** — Personal investigation write-up (first-person, evidence inline)
 > - **`report.md`** — Formal case report (timeline, MITRE mapping, containment, detection improvements)
 > - **`screenshots/`** — Evidence with descriptive, ordered filenames
 
