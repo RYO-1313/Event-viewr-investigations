@@ -32,6 +32,7 @@ I'm a student learning **SOC Level 1 investigation**. This repository is where I
 |---|-------------|--------------|----------------|
 | 01 | [`brute force + reg key persistence`](./brute%20force%20%2B%20reg%20key%20persistence/) | RDP brute force → Registry RunOnce persistence | T1110.001, T1021.001, T1547.001 |
 | 02 | [`ssh brute force + schtask persistence`](./ssh%20brute%20force%20%2B%20schtask%20persistence/) | SSH brute force → PowerShell discovery → SYSTEM scheduled task | T1110.001, T1021.004, T1059.001, T1053.005 |
+| 03 | [`Local Account creation + priv escalaton`](./Local%20Account%20creation%20%2B%20priv%20escalaton/) | Insider creates admin account → Startup folder persistence | T1136.001, T1098, T1078.003, T1547.001 |
 
 > Each case contains:
 > - **`readme.md`** — Personal investigation write-up (first-person, evidence inline)
